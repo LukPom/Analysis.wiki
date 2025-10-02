@@ -1,0 +1,167 @@
+Comprehensive Threat Intelligence Report: Analysis of Observed Adversary Operations
+
+1.0 Overview of Observed Campaigns and Intrusions
+
+This report synthesizes intelligence from multiple sources, including daily activity logs and technical compromise reports, to provide a comprehensive overview of several distinct but potentially related adversary campaigns. The analysis reveals a sophisticated and multifaceted threat actor engaged in parallel operations, ranging from broad, automated exploitation to highly targeted intrusions. Understanding the strategic breadth of these activities is essential for developing and maintaining an effective and proactive cyber defense posture.
+
+Campaign/Intrusion	Primary Objective	Key Tactics Observed
+Jordan-Focused Campaign	Systematic infiltration of Jordanian commercial and governmental entities for long-term access and intelligence gathering.	Vulnerability exploitation (e.g., Microsoft Exchange ProxyShell), network scanning, and attempts to establish persistent access across multiple high-value targets.
+Ivanti Mass Exploitation	Widespread compromise of vulnerable Ivanti Connect Secure VPN systems to gain initial access to networks.	Mass internet scanning using security search engines (Shodan, Fofa), automated vulnerability scanning (nuclei), and exploitation of multiple 2024 CVEs.
+Roshan.af Web App Compromise	Data exfiltration from a key telecommunications provider's customer rewards portal.	SQL injection attack against a public-facing web application, leading to the exfiltration of database schemas and user data.
+Afghanistan Ministries Data Exfiltration	Intelligence gathering through the compromise of email accounts belonging to Afghan government officials.	Successful phishing and credential harvesting, resulting in the exfiltration of over 6,911 emails in Outlook format.
+Mass Vulnerability Scanning Operation	Target acquisition and development of exploitable resources for future operations.	Broad, continuous internet scanning for known vulnerabilities in GitLab, Confluence, WordPress, Apache, and Jenkins servers.
+
+These distinct operations highlight an adversary with diverse capabilities and objectives. The following sections provide a detailed technical analysis of the most significant exploitation events observed.
+
+2.0 Technical Analysis of Active Intrusions and Exploitation
+
+This section provides a deep technical dive into the specific methods used by the adversary to gain initial access and execute their objectives. Understanding these technical details—from the reconnaissance tools used to the specific exploit chains employed—is crucial for developing effective detection signatures, hardening systems, and implementing preventative security controls.
+
+2.1 Ivanti Connect Secure Mass Exploitation
+
+Adversary operators conducted a large-scale campaign to identify and compromise public-facing Ivanti Connect Secure VPN appliances. The methodology was systematic and leveraged automated tools to achieve scale.
+
+* Target Identification: The actor used multiple security search engines to build a target list of public-facing Ivanti devices. Observed queries were run against Shodan, Fofa, ZoomEye, and Hunter.how.
+* Vulnerability Scanning: Once a list of potential targets was compiled, the adversary used automated tools like httpx and nuclei to perform high-speed scanning to confirm the presence of vulnerable software versions.
+* Exploitation: The actor successfully exploited a chain of vulnerabilities to gain unauthorized access. The specific CVEs include:
+  * CVE-2024-21893 (Server-Side Request Forgery - SSRF): This vulnerability allowed the attacker to bypass authentication and access certain restricted resources on the target system.
+  * CVE-2024-21887 (Code Injection): This critical vulnerability allowed for command injection. The actor chained the SSRF (CVE-2024-21893) with this vulnerability to achieve unauthenticated remote code execution.
+  * CVE-2024-22024 (XML External Entity - XXE): This vulnerability permitted the attacker to access restricted files and resources on the device.
+* Impact: Successful exploitation of these vulnerabilities resulted in the actor obtaining a reverse shell with root-level privileges (uid=0(root)). This demonstrates a complete system compromise, giving the adversary full control over the affected VPN appliance.
+
+2.2 SQL Injection Attack on rewards.roshan.af
+
+A successful SQL injection attack was carried out against the customer loyalty rewards portal of Roshan, a major telecommunications company. The attack resulted in a significant data breach.
+
+* Target Application: The attack targeted the login page at https://rewards.roshan.af/loyaltyreward/Login.aspx. The vulnerable POST parameter was identified as ctl00$ContentPlaceHolder1$txtUsername.
+* Vulnerability Details: The automated tool sqlmap confirmed the presence of multiple SQL injection types: boolean-based blind, error-based, and time-based blind.
+* Target Environment: The backend infrastructure was identified as an Oracle database management system, running on a Microsoft IIS 10.0 web server with the ASP.NET application framework.
+* Outcome: The exploitation was highly successful and led to the exfiltration of sensitive database information. The attacker was able to:
+  * Enumerate a list of 30 databases on the server.
+  * List all 276 tables within the primary LOYALTY database.
+  * Dump 956 user records from the LOYALTY_USER table.
+  * Crucially, the log files confirm that the compromised database user possessed DBA (Database Administrator) privileges, granting them extensive control over the database server.
+
+2.3 Phishing Campaign Infrastructure and Methodology
+
+The adversary demonstrated a sophisticated capability to compromise user email accounts, including those protected by two-factor authentication (2FA), using a well-structured phishing operation.
+
+* End-to-End Process: The attack begins with a phishing link that directs the target to a credential harvesting page designed to mimic a legitimate login portal (e.g., Gmail).
+* Backend Infrastructure: The operation is managed through a custom Django administration panel. This web-based interface allows the operator to create, configure, and track the status of individual phishing links.
+* 2FA Bypass Technique: The primary method for bypassing 2FA involves session hijacking. After the victim enters their credentials and 2FA code on the phishing page, the backend system captures the resulting session cookie. The operator then uses a temporary Firefox browser add-on to manually inject this cookie into their own browser, granting them access to the victim's account without needing to re-authenticate.
+* Anonymization and Evasion: To avoid security alerts from the email provider, the adversary uses SSH tunneling to create a SOCKS proxy. This makes the login attempt from the attacker's machine appear to originate from the same IP address that the victim used, reducing the likelihood of detection.
+* Data Exfiltration: Once access to an account is secured, the adversary uses the Bitvise SSH client to connect to their server via SFTP and download the exfiltrated emails.
+
+These successful intrusions were not opportunistic; they were the direct result of methodical reconnaissance and target development, which are detailed in the following section.
+
+3.0 Reconnaissance and Target Development
+
+This section details the adversary's methods for identifying new targets and gathering intelligence, which are critical precursors to the exploitation activities previously discussed. These activities show a clear pattern of proactive research into both technical vulnerabilities and human targets, enabling their multi-pronged campaigns.
+
+3.1 Broad-Spectrum Vulnerability Discovery
+
+The adversary conducts continuous, large-scale scanning of the internet to find systems vulnerable to recently disclosed exploits. This effort is aimed at building a reservoir of potential targets for mass exploitation campaigns. Active scanning projects focused on the following technologies and vulnerabilities:
+
+* GitLab: CVE-2023-7028 (Account Takeover)
+* Atlassian Confluence: CVE-2023-22527 (Remote Code Execution)
+* Apache Servers: Broad scanning for vulnerabilities, including an unspecified CVE from 2023.
+* Jenkins: CVE-2024-23897 (Local File Inclusion)
+* WordPress: General vulnerabilities, particularly Remote Code Execution (RCE) and File Upload flaws, released in 2023.
+
+3.2 Open-Source Intelligence (OSINT) Gathering
+
+In addition to automated scanning, operators engage in manual OSINT to gather specific intelligence on corporate and infrastructure targets.
+
+* Operators used Google Dorking techniques to discover sensitive documents, exposed PDFs, employee lists, and subdomain information for corporate targets like he360.com.
+* Manual analysis of the web application at realiteq.net identified multiple potential vulnerabilities, including Local File Disclosure (LFD), XML External Entity (XXE), and security weaknesses in Ruby ERB (Embedded Ruby) templates.
+* Dedicated OSINT projects were initiated to identify internet-facing instances of Nextcloud and Planka (project management) collaboration platforms, as well as to discover publicly accessible camera IP addresses.
+
+3.3 Human-Centric Intelligence Gathering
+
+The adversary's reconnaissance is not limited to technical systems. Evidence shows they also compile intelligence on specific individuals of interest.
+
+* A detailed dossier was compiled on an individual named Raheel. The document outlines their professional affiliations, including with the organization MuslimsFacingTomorrow, and their role as a human rights activist. This indicates a focus on gathering intelligence for potential targeting or influence operations.
+
+This preparatory work, from mass scanning to individual profiling, provides the foundation for the adversary to select targets and tailor their method of attack, leading directly to the indicators of compromise detailed next.
+
+4.0 Indicators of Compromise (IOCs)
+
+This section provides a critical, actionable resource for cyber defense teams. The following indicators are directly derived from the analyzed adversary operations and should be used for detection, incident response, and threat hunting activities within your environment.
+
+4.1 Network Indicators
+
+IP Addresses Identified During Ivanti Vulnerability Scanning
+
+The following IP addresses were identified as vulnerable during the Ivanti Connect Secure scanning campaign. All network traffic to or from these IPs should be considered suspicious and investigated.
+
+* 192.118.66.220
+* 147.234.242.38
+* 147.235.68.55
+* 192.115.83.100
+* 192.118.96.50
+* and the comprehensive list of 40+ additional IPs detailed in the source Ivanti vulnerability report.
+
+4.2 Host and Application Indicators
+
+These indicators relate to specific files, URLs, and domains involved in the observed intrusions.
+
+* Vulnerable URL and Parameter: https://rewards.roshan.af/loyaltyreward/Login.aspx with POST parameter ctl00$ContentPlaceHolder1$txtUsername
+* Modified File Path (Phishing Infrastructure): var/www/html/mailwizz/apps/frontend/controllers/DswhController.php (modified for AWS SDK integration).
+* Modified File Path (Persistence): index.php on gidonsagher.co.il
+* Compromised Domains: bizportal.co.il, liveperson.com, bezeq.co.il, adama.com, agri.gov.il, isssta.co.il, exlibrisgroup.com
+
+4.3 Adversary Infrastructure and Credentials
+
+This information points to infrastructure controlled by the adversary.
+
+* SSH Server: 185.141.63.55
+* SSH Credentials: user2 / MyNewHomeMars#456
+* Phishing Admin Panel: http://127.0.0.1:8081/admin/dumper_cores/dumperlinkmodel/ (Accessed via SSH tunnel)
+
+These specific indicators provide a tactical advantage for detection. The next section will abstract these observations into a broader framework of the adversary's operational methodology.
+
+5.0 Adversary Tactics, Techniques, and Procedures (TTPs)
+
+This section abstracts the previously detailed actions into a standardized framework of Tactics, Techniques, and Procedures (TTPs), mapped to the MITRE ATT&CK® framework. This analysis moves beyond individual indicators to reveal the adversary's operational patterns, which can inform more resilient, behavior-based defense strategies that are less reliant on specific IOCs.
+
+1. Reconnaissance
+  * 1.1. Active Scanning (T1595): Systematic use of security search engines such as Shodan, Fofa, Censys, and ZoomEye to identify vulnerable public-facing infrastructure at scale.
+  * 1.2. OSINT (T1593, T1596, T1597): Manual and semi-automated gathering of intelligence on organizations and individuals using techniques like Google Dorking and analysis of public documents to map corporate structures and identify key personnel.
+2. Resource Development
+  * 2.1. Acquire Infrastructure (T1583): Purchasing operational resources from commercial underground services, including accounts from marketplaces like accsmarket and residential proxies from providers like iproyal to anonymize activity.
+  * 2.2. Develop Capabilities (T1587): Establishing custom phishing infrastructure built on the Django framework and integrating it with legitimate email delivery services like Amazon SES and email marketing platforms like mailwizz to enhance deliverability and campaign management.
+3. Initial Access
+  * 3.1. Exploit Public-Facing Application (T1190): Exploitation of known, high-impact vulnerabilities in perimeter devices and web servers. This includes vulnerabilities in Ivanti Connect Secure (CVE-2024-21887, CVE-2024-21893, CVE-2024-22024) and Microsoft Exchange (e.g., ProxyShell).
+  * 3.2. SQL Injection (T1190): Gaining unauthorized access to backend databases and exfiltrating large volumes of data by exploiting SQLi vulnerabilities on public-facing web applications.
+  * 3.3. Phishing (T1566): Using sophisticated credential harvesting campaigns to steal user credentials and session cookies, enabling access to email accounts like Gmail.
+4. Persistence
+  * 4.1. Server Software Component (T1505.003, Web Shell): Modifying legitimate web server files, such as index.php, to create a web shell or backdoor, ensuring continued access to a compromised server.
+5. Command and Control
+  * 5.1. Protocol Tunneling (T1572): Using SSH to tunnel traffic and create SOCKS proxies. This technique is used for command and control (C2) communications and to anonymize access to compromised accounts by routing traffic through a trusted server.
+6. Exfiltration
+  * 6.1. Exfiltration Over C2 Channel (T1041): Using exploitation tools like sqlmap to directly dump database contents and exfiltrate them over the primary attack channel.
+  * 6.2. Exfiltration Over Other Network Medium (T1048): Using alternative protocols and tools, such as SFTP (via the Bitvise client), to download stolen data, including large volumes of emails, from a staging server.
+
+Understanding these TTPs allows for a more strategic defensive alignment, which is the focus of the final section on recommendations.
+
+6.0 Concluding Analysis and Defensive Recommendations
+
+The evidence presented in this report points to a capable and multifaceted threat actor running parallel operations for both mass exploitation and targeted intrusion. This actor demonstrates a command of the full attack lifecycle, from patient reconnaissance to sophisticated exfiltration, and is adept at leveraging both automated tools and manual tradecraft to achieve its objectives. The operational diversity suggests a well-resourced group capable of pursuing financial, intelligence-gathering, and network access goals simultaneously.
+
+6.1 Threat Actor Profile
+
+* Technically Proficient: Demonstrates capabilities ranging from automated, large-scale scanning with public tools (nuclei, sqlmap) to manual vulnerability discovery, complex exploit chaining, and the development of custom phishing infrastructure.
+* Operationally Diverse: Conducts multiple, distinct campaigns simultaneously. This includes geographically focused intrusions (Jordan), technology-specific mass exploitation (Ivanti), and opportunistic attacks against vulnerable web applications.
+* Resourceful: Leverages both technical vulnerabilities and human-centric attacks like phishing. The actor is also adept at using commercial services to acquire operational resources, such as anonymous proxies and user accounts, to support their campaigns.
+* Full-Spectrum: Engages in the entire attack lifecycle, from initial reconnaissance and OSINT to gaining initial access, establishing persistence, and successfully exfiltrating large volumes of sensitive data.
+
+6.2 Actionable Recommendations for Cyber Defense
+
+Based on the observed adversary TTPs, the following strategic and tactical recommendations are provided to enhance defensive posture:
+
+1. Prioritize Vulnerability Management: Immediately identify and patch all public-facing Ivanti Connect Secure and Microsoft Exchange servers. These systems are actively targeted. Implement a continuous vulnerability scanning and management program to rapidly identify and remediate these and other critical vulnerabilities on internet-facing assets.
+2. Enhance Web Application Security: Conduct thorough security assessments and penetration tests of all public-facing web applications. Pay specific attention to testing for SQL injection and other OWASP Top 10 vulnerabilities, especially within authentication forms and other user-supplied input fields.
+3. Implement Network IOC Monitoring: Ingest the IP addresses and domains provided in Section 4.0 into SIEM, firewall, and IDS/IPS systems. Create alerting rules to detect and block any network traffic to or from this known-malicious infrastructure.
+4. Strengthen Phishing Defenses: Conduct targeted user awareness training focused on identifying sophisticated credential harvesting attempts. Supplement training with technical controls, including robust email filtering to block malicious links and attachments.
+5. Review Access Control and Privileges: Audit user accounts and database permissions across all critical systems to ensure the principle of least privilege is strictly enforced. The compromise of a database via a user with full DBA privileges highlights the significant risk posed by excessive permissions. Limit privileges to only what is necessary for an account's function.
+6. Implement Behavior-Based Threat Hunting: Beyond monitoring for the specific IOCs in Section 4, initiate threat hunting campaigns based on the TTPs outlined in Section 5. For example, hunt for evidence of SSH tunneling from unexpected sources, web server processes spawning shells, or suspicious queries against security search engines (e.g., from non-security team assets). This proactive approach can detect adversary activity even when specific IOCs have changed.
